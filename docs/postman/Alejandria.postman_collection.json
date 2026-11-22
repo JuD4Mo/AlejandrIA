@@ -1,0 +1,4098 @@
+{
+  "info": {
+    "name": "AlejandrIA — API y pruebas",
+    "description": "Pruebas de Go y FastAPI. Las escrituras se omiten salvo allow_mutations=true. Usar únicamente base desechable. Ver docs/postman/README.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "recommendation_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "allow_mutations",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "run_internal",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "admin_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "goodreads_book_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "goodreads_user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "historical_reader_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "indexed_local_book_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Salud y seguridad",
+      "item": [
+        {
+          "name": "Salud proceso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cuerpo ok', () => pm.expect(pm.response.text()).to.equal('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health"
+          }
+        },
+        {
+          "name": "Salud PostgreSQL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Base disponible', () => pm.expect(pm.response.text()).to.equal('ready'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health/ready"
+          }
+        },
+        {
+          "name": "Sin credenciales se rechaza",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Inicio de sesión inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"no-existe-postman@example.org\", \"password\": \"clave-invalida-segura\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Identidad y permisos",
+      "item": [
+        {
+          "name": "Registrar lector A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }",
+                  "['reader_id','reader2_id','reader_token','reader2_token','admin_token','work_id','author_id','genre_id','work_temp_id','author_temp_id','genre_temp_id','book_id','book_temp_id','copy_id','request_id','request_cancel_id','request_reject_id','loan_id','renewal_id','renewal_cancel_id','reservation_b_id','reservation_cancel_id','loan_b_id'].forEach(k => pm.collectionVariables.unset(k)); const id = Date.now().toString() + Math.floor(Math.random()*100000); pm.collectionVariables.set('run_id', id); pm.collectionVariables.set('reader_email', 'postman-' + id + '@example.org'); pm.collectionVariables.set('reader2_email', 'postman-b-' + id + '@example.org'); pm.collectionVariables.set('reader_password', 'Postman-Test-' + id + '-abc!');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('reader_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reader_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{reader_email}}\",\"display_name\":\"Lector Postman\",\"password\":\"{{reader_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rechazar correo duplicado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{reader_email}}\",\"display_name\":\"Lector Postman\",\"password\":\"{{reader_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registrar lector B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader_email')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('reader2_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reader2_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{reader2_email}}\",\"display_name\":\"Lector B Postman\",\"password\":\"{{reader_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_email') || !pm.variables.get('reader_password')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().access_token; pm.test('reader_token presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reader_token', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{reader_email}}\",\"password\":\"{{reader_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader2_email') || !pm.variables.get('reader_password')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().access_token; pm.test('reader2_token presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reader2_token', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{reader2_email}}\",\"password\":\"{{reader_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login administrador",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('admin_email') || !pm.variables.get('admin_password')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().access_token; pm.test('admin_token presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('admin_token', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{admin_email}}\",\"password\":\"{{admin_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mi identidad",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('No expone hash', () => pm.expect(pm.response.json()).not.to.have.property('password_hash'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Lector no administra usuarios",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users"
+          }
+        },
+        {
+          "name": "Listar usuarios",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users?limit=5"
+          }
+        },
+        {
+          "name": "Actualizar roles de lector de prueba",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/{{reader_id}}/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"roles\": [\"lector\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Desactivar lector B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader2_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/{{reader2_id}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"is_active\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cuenta desactivada rechazada",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader2_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader2_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Reactivar lector B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader2_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/{{reader2_id}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"is_active\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Catálogo y ejemplares",
+      "item": [
+        {
+          "name": "Crear obra",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('work_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('work_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Obra Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar obra",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works?limit=5"
+          }
+        },
+        {
+          "name": "Consultar obra",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('work_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works/{{work_id}}"
+          }
+        },
+        {
+          "name": "Actualizar obra",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('work_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works/{{work_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Obra Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear obra temporal para borrar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('work_temp_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('work_temp_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Obra Postman temporal {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar obra temporal",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('work_temp_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Eliminado', () => pm.expect(pm.response.json().deleted).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/works/{{work_temp_id}}"
+          }
+        },
+        {
+          "name": "Crear autor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('author_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('author_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Autor Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar autor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors?limit=5"
+          }
+        },
+        {
+          "name": "Consultar autor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('author_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors/{{author_id}}"
+          }
+        },
+        {
+          "name": "Actualizar autor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('author_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors/{{author_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Autor Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear autor temporal para borrar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('author_temp_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('author_temp_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Autor Postman temporal {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar autor temporal",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('author_temp_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Eliminado', () => pm.expect(pm.response.json().deleted).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/authors/{{author_temp_id}}"
+          }
+        },
+        {
+          "name": "Crear género",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('genre_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('genre_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Genero Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar género",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres?limit=5"
+          }
+        },
+        {
+          "name": "Consultar género",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('genre_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres/{{genre_id}}"
+          }
+        },
+        {
+          "name": "Actualizar género",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres/{{genre_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Genero Postman {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear género temporal para borrar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('genre_temp_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('genre_temp_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Genero Postman temporal {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar género temporal",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_temp_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Eliminado', () => pm.expect(pm.response.json().deleted).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/genres/{{genre_temp_id}}"
+          }
+        },
+        {
+          "name": "Crear libro",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('work_id') || !pm.variables.get('author_id') || !pm.variables.get('genre_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('book_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('book_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Libro Postman {{run_id}}\",\"work_id\":{{work_id}},\"authors\":[{\"author_id\":{{author_id}},\"role\":\"author\"}],\"genre_ids\":[{{genre_id}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar libros",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books?limit=5"
+          }
+        },
+        {
+          "name": "Consultar libro",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}"
+          }
+        },
+        {
+          "name": "Actualizar libro",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('work_id') || !pm.variables.get('author_id') || !pm.variables.get('genre_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Libro Postman {{run_id}}\",\"work_id\":{{work_id}},\"authors\":[{\"author_id\":{{author_id}},\"role\":\"author\"}],\"genre_ids\":[{{genre_id}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear libro temporal",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('book_temp_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('book_temp_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Libro temporal {{run_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar libro temporal",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_temp_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_temp_id}}"
+          }
+        },
+        {
+          "name": "Crear ejemplar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('copy_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('copy_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}/copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inventory_code\":\"POSTMAN-{{run_id}}\",\"status\":\"circulating\",\"location\":\"Prueba\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Actualizar ejemplar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('copy_id') || !pm.variables.get('run_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}/copies/{{copy_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inventory_code\":\"POSTMAN-{{run_id}}\",\"status\":\"circulating\",\"location\":\"Prueba\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Consultar ejemplares",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Un ejemplar disponible', () => { const b=pm.response.json(); pm.expect(b.total).to.eql(1); pm.expect(b.available).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}/copies"
+          }
+        },
+        {
+          "name": "Libro sin ID externo no tiene similares",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{book_id}}/similar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Personalización",
+      "item": [
+        {
+          "name": "Preferencias iniciales",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres"
+          }
+        },
+        {
+          "name": "Guardar preferencias",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"genre_ids\":[{{genre_id}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar una preferencia",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres/{{genre_id}}"
+          }
+        },
+        {
+          "name": "Restaurar preferencia",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"genre_ids\":[{{genre_id}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Vaciar preferencias",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres"
+          }
+        },
+        {
+          "name": "Guardar preferencia nuevamente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('genre_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/preferences/genres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"genre_ids\":[{{genre_id}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rating inválido cero",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings/{{book_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rating\": 0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear rating",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings/{{book_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rating\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar ratings",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista de ratings', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings"
+          }
+        },
+        {
+          "name": "Eliminar rating",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings/{{book_id}}"
+          }
+        },
+        {
+          "name": "Historial sin perfil histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings/historical"
+          }
+        },
+        {
+          "name": "Registrar interacción",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/interactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}},\"interaction_type\":\"view\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar interacciones",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista de interacciones', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/interactions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Circulación - ejecutar en orden",
+      "item": [
+        {
+          "name": "Listar solicitudes",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests"
+          }
+        },
+        {
+          "name": "Listar préstamos",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loans"
+          }
+        },
+        {
+          "name": "Listar renovaciones",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/renewals"
+          }
+        },
+        {
+          "name": "Listar reservas",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista paginada', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/reservations"
+          }
+        },
+        {
+          "name": "Crear solicitud para cancelar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('request_cancel_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('request_cancel_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancelar solicitud",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('request_cancel_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests/{{request_cancel_id}}/cancel"
+          }
+        },
+        {
+          "name": "Crear solicitud para rechazar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('request_reject_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('request_reject_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rechazar solicitud",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('request_reject_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests/{{request_reject_id}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"Prueba de rechazo\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear solicitud para entregar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('request_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('request_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rechazar solicitud pendiente duplicada",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('request_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Entregar préstamo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('request_id') || !pm.variables.get('copy_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('loan_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('loan_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loan-requests/{{request_id}}/deliver",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"copy_id\":{{copy_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Solicitar renovación para cancelar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('loan_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('renewal_cancel_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('renewal_cancel_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loans/{{loan_id}}/renewals"
+          }
+        },
+        {
+          "name": "Cancelar renovación",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('renewal_cancel_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/renewals/{{renewal_cancel_id}}/cancel"
+          }
+        },
+        {
+          "name": "Solicitar renovación para aprobar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('loan_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('renewal_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('renewal_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loans/{{loan_id}}/renewals"
+          }
+        },
+        {
+          "name": "Aprobar renovación",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('renewal_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/renewals/{{renewal_id}}/decision",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"approve\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lector B reserva ejemplar ocupado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('loan_id') || !pm.variables.get('reader2_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('reservation_b_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reservation_b_id', String(value)); }",
+                  "if(pm.response.code===201) pm.test('Reserva en espera',()=>pm.expect(pm.response.json().status).to.eql('waiting'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader2_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Devolver préstamo de A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('loan_id') || !pm.variables.get('reservation_b_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loans/{{loan_id}}/return"
+          }
+        },
+        {
+          "name": "Recoger reserva de B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reservation_b_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 200) { const value = pm.response.json().id; pm.test('loan_b_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('loan_b_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/reservations/{{reservation_b_id}}/pickup"
+          }
+        },
+        {
+          "name": "Devolver préstamo de B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('loan_b_id') || !pm.variables.get('admin_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/loans/{{loan_b_id}}/return"
+          }
+        },
+        {
+          "name": "Reservar para cancelar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('book_id') || !pm.variables.get('loan_b_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "if (pm.response.code === 201) { const value = pm.response.json().id; pm.test('reservation_cancel_id presente', () => pm.expect(value).to.not.be.oneOf([undefined, null, ''])); if (value !== undefined && value !== null) pm.collectionVariables.set('reservation_cancel_id', String(value)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"book_id\":{{book_id}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancelar reserva propia",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reservation_cancel_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/reservations/{{reservation_cancel_id}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Recomendaciones Go",
+      "item": [
+        {
+          "name": "Consultar recomendaciones",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Contrato de recomendaciones',()=>{const b=pm.response.json();pm.expect(b.status).to.be.a('string');pm.expect(b.recommendations).to.be.an('array');});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/recommendations?limit=5"
+          }
+        },
+        {
+          "name": "Límite inválido",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/recommendations?limit=51"
+          }
+        },
+        {
+          "name": "Generar nueva tanda",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('allow_mutations') !== 'true' || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Contrato de recomendaciones',()=>pm.expect(pm.response.json().recommendations).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/recommendations/refresh?limit=5",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"current_book_ids\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 FastAPI interno - opcional",
+      "item": [
+        {
+          "name": "Liveness",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado de salud',()=>pm.expect(pm.response.json().ready).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/health/live"
+          }
+        },
+        {
+          "name": "Readiness",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado de salud',()=>pm.expect(pm.response.json().ready).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/health/ready"
+          }
+        },
+        {
+          "name": "Swagger UI",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/docs"
+          }
+        },
+        {
+          "name": "ReDoc",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/redoc"
+          }
+        },
+        {
+          "name": "Esquema OpenAPI",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/openapi.json"
+          }
+        },
+        {
+          "name": "Recomendar por preferencias",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Recomendaciones',()=>pm.expect(pm.response.json().recommendations).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/preferences",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"preferences\": {\"genres\": [\"poetry\"], \"authors\": [], \"keywords\": []}, \"limit\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preferencias inválidas",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/preferences",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"preferences\": {\"genres\": [], \"authors\": [], \"keywords\": []}, \"limit\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Libros similares",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_book_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/recommendations/similar/{{goodreads_book_id}}?limit=5"
+          }
+        },
+        {
+          "name": "Híbrido histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_user_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/recommendations/hybrid/{{goodreads_user_id}}?limit=5"
+          }
+        },
+        {
+          "name": "Contenido histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_user_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/recommendations/content-only/{{goodreads_user_id}}?limit=5"
+          }
+        },
+        {
+          "name": "Colaborativo histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_user_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/recommendations/collaborative/{{goodreads_user_id}}?limit=5"
+          }
+        },
+        {
+          "name": "Híbrido histórico POST",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_user_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/hybrid",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"goodreads_user_id\":\"{{goodreads_user_id}}\",\"limit\":5,\"exclude_book_ids\":[]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Historial histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true' || !pm.variables.get('goodreads_user_id')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/history",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"goodreads_user_id\":\"{{goodreads_user_id}}\",\"limit\":5,\"offset\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Modelo fold-in",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Firma disponible',()=>pm.expect(pm.response.json().model_signature).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{recommendation_url}}/api/v1/recommendations/local/model"
+          }
+        },
+        {
+          "name": "Ajuste rechaza firma incompatible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/local/fit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expected_signature\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"ratings\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Híbrido local rechaza firma incompatible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_internal') !== 'true') { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{recommendation_url}}/api/v1/recommendations/local/hybrid",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"profile\": {\"model_signature\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"input_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"vector\": [0.0], \"bias\": 0.0, \"positive_book_ids\": [\"1\"]}, \"limit\": 5, \"exclude_book_ids\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Pruebas con datos existentes - opcional",
+      "item": [
+        {
+          "name": "Historial con perfil histórico",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('historical_reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Origen de historial',()=>pm.expect(pm.response.json().source).to.eql('goodreads_train'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{historical_reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/users/me/ratings/historical?limit=5"
+          }
+        },
+        {
+          "name": "Similares con correspondencia",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('indexed_local_book_id') || !pm.variables.get('reader_token')) { console.warn('Omitida: revise las variables y habilitación de la colección.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta JSON válida', () => pm.expect(pm.response.json()).to.be.an('object'));",
+                  "pm.test('Lista de similares',()=>pm.expect(pm.response.json().recommendations).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reader_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/books/{{indexed_local_book_id}}/similar?limit=5"
+          }
+        }
+      ]
+    }
+  ]
+}
