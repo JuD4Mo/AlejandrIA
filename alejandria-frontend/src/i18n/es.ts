@@ -703,6 +703,7 @@ export const es = {
     ],
   },
   recommendations: {
+    rankingNeighbors: "Ranking experimental v3: combina tu perfil, vecinos de lectura, contenido y popularidad de entrenamiento. Mejoró el Top‑10 por edición en una evaluación piloto; no garantiza que cada libro te guste.",
     foldInReady: "Híbrida local experimental: tu perfil se ha adaptado a tus valoraciones. Su calidad aún está en evaluación.",
     foldInUpdating: "Estamos actualizando tu perfil con tus valoraciones. Mientras tanto, utilizamos contenido.",
     foldInRetry: "La adaptación de tu perfil se reintentará automáticamente. Puedes seguir utilizando recomendaciones por contenido.",

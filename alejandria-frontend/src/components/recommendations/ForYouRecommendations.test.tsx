@@ -40,6 +40,12 @@ beforeEach(() => { request.mockReset(); refreshRequest.mockReset(); });
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 
 describe("ForYouRecommendations regeneration", () => {
+  it("identifies the evaluated rank-fusion policy", async () => {
+    request.mockResolvedValueOnce({ ...response("Nueva política"), ranking_policy: "rrf_neighbors_v1_20261122" });
+    renderRecommendations();
+    await screen.findByText(es.recommendations.rankingNeighbors);
+    expect(screen.getByText("Nueva política")).toBeInTheDocument();
+  });
   it("polls an adapting local profile and stops once its hybrid is ready", async () => {
     vi.useFakeTimers();
     try {

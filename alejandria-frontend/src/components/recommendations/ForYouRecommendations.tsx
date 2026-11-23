@@ -79,6 +79,9 @@ export function ForYouRecommendations({ limit = 6 }: { limit?: number }) {
 
   return (
     <div className="space-y-4">
+      {query.data?.ranking_policy?.startsWith("rrf_neighbors_") && errorKind !== "forbidden" && (
+        <p className="notice notice--warning" role="status">{es.recommendations.rankingNeighbors}</p>
+      )}
       {foldIn && errorKind !== "forbidden" && (
         <p role="status" className="notice mb-2">
           {foldIn.status === "ready" && query.data?.profile_origin === "local_fold_in"

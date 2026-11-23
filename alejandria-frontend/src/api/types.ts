@@ -422,6 +422,8 @@ export type RecommendationModel =
   | string;
 
 export interface RecommendationItem {
+  neighbor_score?: number | null;
+  popularity_score?: number | null;
   /** External Goodreads identifier string; never parse as a number. */
   goodreads_book_id: string;
   local_book_id: number | null;
@@ -442,6 +444,7 @@ export interface RecommendationItem {
 }
 
 export interface RecommendationResponse {
+  ranking_policy?: string;
   profile_origin?: "goodreads_test" | "local_fold_in";
   fold_in?: {
     status: "pending" | "processing" | "ready" | "insufficient" | "error" | "stale";
