@@ -84,6 +84,7 @@ services:
       RECOMMENDER_PROJECT_ROOT: /srv/models
       RECOMMENDER_DEVICE: cpu
       RECOMMENDER_MODEL_VERSION: v2
+      RECOMMENDER_RANKING_POLICY: ${RANKING_POLICY:-rrf_neighbors_v1}
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
@@ -130,6 +131,21 @@ services:
       - <<: *artifact-mount
         source: ./data/ml_v2/train.parquet
         target: /srv/models/data/ml_v2/train.parquet
+      - <<: *artifact-mount
+        source: ./artifacts/v3/ranking/policy.json
+        target: /srv/models/artifacts/v3/ranking/policy.json
+      - <<: *artifact-mount
+        source: ./artifacts/v3/ranking/positive_users.npz
+        target: /srv/models/artifacts/v3/ranking/positive_users.npz
+      - <<: *artifact-mount
+        source: ./artifacts/v3/ranking/item_idf.npy
+        target: /srv/models/artifacts/v3/ranking/item_idf.npy
+      - <<: *artifact-mount
+        source: ./artifacts/v3/ranking/train_popularity.npy
+        target: /srv/models/artifacts/v3/ranking/train_popularity.npy
+      - <<: *artifact-mount
+        source: ./artifacts/v3/ranking/config.json
+        target: /srv/models/artifacts/v3/ranking/config.json
     healthcheck:
       test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready',timeout=3))['ready']"]
       start_period: 300s
