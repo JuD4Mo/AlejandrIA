@@ -1,5 +1,12 @@
 # Fold-in automático para cuentas locales — experimental
 
+**Actualización de ranking:** la [política vecinos + RRF](../mejora_metricas_ranking.md)
+puede sustituir la fusión min-max descrita como referencia aquí. El ajuste ridge,
+la cola y las reglas de compatibilidad siguen vigentes. La respuesta identifica
+`ranking_policy`; el soporte completo de IDs valorados se conserva privado en
+el perfil y la firma incluye los artefactos/código nuevos. No se retocó el lambda
+0,01 ni los pesos heredados a partir del nuevo test.
+
 ## Flujo operativo
 
 La migración 012 añade `local_fold_in_profiles`, sus triggers y la cola durable.

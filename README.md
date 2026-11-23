@@ -14,6 +14,10 @@ Navegador → frontend React/Nginx → backend Go → PostgreSQL
 | Base de datos | PostgreSQL 17; esquema actual **12** |
 | Inferencia | Python 3.11, PyTorch CPU y versiones fijadas en `docker/requirements-recommendations.txt` |
 
+**Ranking activo nuevo:** [vecinos + RRF, evaluación y límites](docs/mejora_metricas_ranking.md).
+El MF y TF-IDF base siguen siendo V2; la ordenación se identifica como
+`rrf_neighbors_v1_20261122`. Los pesos min-max anteriores se conservan para rollback.
+
 ## Elegir la ruta
 
 - **Ruta A — levantar con artefactos existentes:** recomendada para instalar y demostrar el sistema sin entrenar nuevamente. Requiere recursos externos que no están en Git.
@@ -36,7 +40,7 @@ Los comandos siguientes están escritos para **Linux/Bash**, desde la raíz del 
 | Inferencia + biblioteca | **16 GiB RAM, 4 vCPU y 50 GiB SSD** como punto de partida cómodo para una demo pequeña; CPU suficiente, GPU no obligatoria |
 | Reconstrucción completa | Preferible 32 GiB RAM y cientos de GiB libres para raw, Parquet, staging y spill; GPU CUDA compatible acelera el entrenamiento |
 
-El snapshot de los 13 archivos de inferencia ocupa **2,76 GiB**; los raw descomprimidos ocupan **54,74 GiB** y los nueve Parquet procesados **15,50 GiB**. El constructor verifica una reserva conservadora de espacio temporal. La base operativa medida ocupa unos 2,1 GiB, más WAL/backups. Estos valores no incluyen imágenes, cachés de compilación ni crecimiento.
+El snapshot V2 de 13 archivos ocupa **2,76 GiB**; el ranking nuevo añade cinco archivos y **0,24 GiB**, unos **3,00 GiB de inferencia** en total. Los raw descomprimidos ocupan **54,74 GiB** y los nueve Parquet procesados **15,50 GiB**. El constructor verifica una reserva conservadora de espacio temporal. La base operativa medida ocupa unos 2,1 GiB, más WAL/backups. Estos valores no incluyen imágenes, cachés de compilación ni crecimiento.
 
 # Ruta A — instalación con artefactos V2
 
@@ -83,15 +87,29 @@ data/
 
 Los primeros cuatro Parquet bibliográficos y `train.parquet` se montan para inferencia. `works.parquet` y `book_source_genres.parquet` son adicionales para importar el catálogo. No se necesita todo `interactions.parquet` ni los JSONL para esta ruta.
 
+La configuración Compose actual requiere además el ranking evaluado:
+
+```text
+artifacts/v3/ranking/
+├── policy.json
+├── positive_users.npz
+├── item_idf.npy
+├── train_popularity.npy
+└── config.json
+```
+
+Se obtiene por canal autorizado o se construye/promueve con el [experimento reproducible](docs/mejora_metricas_ranking.md). No se distribuye la matriz de historiales en Git.
+
 Este paquete permite servir e importar; para repetir la **evaluación offline** con esos mismos pesos hacen falta además las particiones compatibles `data/ml_v2/valid.parquet` y `test.parquet`, y conviene conservar los reportes originales. La ruta B las reconstruye.
 
 Para el **snapshot original** de esta entrega:
 
 ```bash
 sha256sum -c docs/artefactos_v2.sha256
+sha256sum -c docs/artefactos_ranking_v3.sha256
 ```
 
-Esperado: **15 verificaciones OK**. Un archivo ausente o diferente exige revisar la copia y su versión. Un entrenamiento nuevo puede producir otros hashes: registrar su propio manifiesto, no reemplazar archivos para aparentar coincidencia. Los artefactos deben ser legibles por el usuario del contenedor de inferencia (UID 10001).
+Esperado: **20 verificaciones OK** entre ambos manifiestos. Un archivo ausente o diferente exige revisar la copia y su versión. Un entrenamiento nuevo puede producir otros hashes: registrar su propio manifiesto, no reemplazar archivos para aparentar coincidencia. Los artefactos deben ser legibles por el usuario del contenedor de inferencia (UID 10001).
 
 ## A3. Configurar el entorno local
 
@@ -107,6 +125,7 @@ Editar `.env` y configurar como mínimo:
 - **`APP_AUTH_SECRET` aleatorio de al menos 32 bytes**; no usar el placeholder.
 - `POSTGRES_PORT=5432`, `BACKEND_PORT=8080`, `FRONTEND_PORT=3000`, o puertos libres elegidos.
 - `RECOMMENDER_MEMORY_LIMIT=8g` y `FOLD_IN_ENABLED=true` para la política experimental actual.
+- `RANKING_POLICY=rrf_neighbors_v1` para el ranking evaluado; `legacy` recupera las mezclas min-max anteriores. El Compose mantiene los mounts adicionales, por lo que los archivos deben conservarse también al desactivar la política.
 
 Ejemplo para generar un secreto, sin guardarlo en código:
 
@@ -190,7 +209,7 @@ docker compose exec -T recommendations python -c 'import json,urllib.request; r=
 
 Esperado: cuatro servicios **healthy**, Go `ready` y FastAPI `ready: true`. El arranque de inferencia puede requerir unos minutos. Su health HTTP puede devolver 200 con `ready:false`: comprobar el JSON, no solamente `curl --fail`.
 
-Abrir **http://127.0.0.1:3000** o el `FRONTEND_PORT` elegido. Frontend y API comparten origen mediante Nginx; el navegador no usa los nombres Docker. PostgreSQL/Go están publicados solo en loopback; FastAPI 8000 es interno. Para una máquina remota, ver [demostración y despliegue](docs/demostracion_y_despliegue.md).
+Abrir **http://127.0.0.1:3000** o el `FRONTEND_PORT` elegido. Frontend y API comparten origen mediante Nginx; el navegador no usa los nombres Docker. PostgreSQL/Go están publicados solo en loopback; FastAPI 8000 es interno. Los detalles de puertos y operación están en [Docker Compose](docs/docker-compose.md).
 
 ## A9. Registrar lectores, asignar bibliotecario y probar
 
@@ -207,7 +226,7 @@ Las migraciones y el importador **no crean** las cuentas de demostración, los v
 
 Con `FOLD_IN_ENABLED=true`, valorar al menos cinco libros con embedding y uno positivo con contenido utilizable. El worker adapta vector/sesgo en segundo plano; la interfaz indica conteos compatibles, estado pendiente y luego **Híbrida local experimental**. Guardar/editar/borrar ratings encola revisiones; una eliminación por debajo de la política restaura contenido. Las cuentas de simulación Goodreads permanecen fijas.
 
-La firma del modelo y del snapshot de ratings protege la compatibilidad; el estado `ready` no certifica calidad. La mezcla histórica 30/70 y la local experimental 90/10 son configuraciones diferentes. [Funcionamiento](docs/backend/fold_in_local.md) y [evaluación honesta](docs/baseline_evaluacion_y_riesgos.md).
+La firma del modelo y del snapshot de ratings protege la compatibilidad; el estado `ready` no certifica calidad. Las mezclas 30/70 histórica y 90/10 local son las referencias heredadas. El ranking activo usa RRF sobre MF, vecinos, contenido y popularidad, y lo identifica en la respuesta y la interfaz. [Funcionamiento](docs/backend/fold_in_local.md), [evaluación anterior](docs/baseline_evaluacion_y_riesgos.md) y [mejora medida](docs/mejora_metricas_ranking.md).
 
 # Ruta B — reconstruir datos y modelos
 
@@ -290,6 +309,11 @@ La referencia histórica obtuvo peso de contenido 0,30; la política local exper
 
 Conservar código/entorno/semillas/reportes y generar un manifiesto propio de hashes. La semilla no garantiza archivos o métricas idénticos entre versiones/hardware. Continuar con **A3–A9**, comprobando que todos los archivos de A2 existen; el manifiesto original de A2 solo corresponde al snapshot original.
 
+Para servir RRF con artefactos reconstruidos, ejecutar además construcción,
+validación, test y promoción del [ranking nuevo](docs/mejora_metricas_ranking.md).
+Sus hashes deben corresponder al nuevo checkpoint/train. No reutilizar un índice
+de vecinos de otra versión solo porque las dimensiones coinciden.
+
 # Pruebas de la réplica
 
 ## Pruebas locales de código
@@ -367,7 +391,8 @@ Esta ruta sustituye la inicialización del esquema/importación/bootstrap de A4�
 
 - **[Baseline, evaluación y riesgos](docs/baseline_evaluacion_y_riesgos.md):** resultados, protocolos, análisis de errores, limitaciones y relación con la rúbrica.
 - **[Dataset utilizado](docs/dataset_goodreads.md):** fuente, condiciones, archivos, diccionario, calidad y tamaños.
-- **[Demostración y despliegue](docs/demostracion_y_despliegue.md):** vídeo, Chrome Remote Desktop y traslado a servidor.
+- **[Documentación del modelo](docs/documentacion_modelo.md):** proceso de EDA, decisiones de datos, entrenamiento MF/TF‑IDF, fold-in y ranking RRF desplegado.
+- **[Operación y despliegue local](docs/docker-compose.md):** servicios, puertos, healthchecks, migraciones y proxy Nginx.
 - [API y roles](docs/backend/api.md), [modelo relacional](docs/database/modelo_relacional.md), [Docker detallado](docs/docker-compose.md), [fold-in](docs/backend/fold_in_local.md).
 
 **Alcance de verificación de este manual:** comandos contrastados con código y ayudas CLI, esquema 12 y servicios comprobados en la instalación existente, y manifiesto verificado. La auditoría documental no volvió a descargar 54,74 GiB ni a ejecutar la reconstrucción completa o una instalación desde cero en otra máquina. La calidad de ranking continúa siendo experimental.
