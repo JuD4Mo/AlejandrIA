@@ -35,6 +35,9 @@ func TestFoldInClientValidatesSignatureDimensionsAndReadiness(t *testing.T) {
 					t.Error("snapshot or model version lost")
 				}
 				out := FitResult{Status: "ready", InputCount: 5, MatchedCount: 5, PositiveCount: 1, MinimumRatings: 5, ModelSignature: sig, Factors: 2, Profile: &LocalVector{ModelSignature: sig, InputHash: ratingsHash(input.Ratings), Vector: []float64{0.1, 0.2}, PositiveBookIDs: []string{"0001"}}}
+				for _, rating := range input.Ratings {
+					out.Profile.RatedBookIDs = append(out.Profile.RatedBookIDs, rating.BookID)
+				}
 				switch mode {
 				case "wrong_signature":
 					out.ModelSignature = strings.Repeat("c", 64)

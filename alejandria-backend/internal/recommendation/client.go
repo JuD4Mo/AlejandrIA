@@ -125,7 +125,7 @@ func (c *Client) requestJSON(ctx context.Context, method, path string, body []by
 	}
 	responseLimit := maxResponseBytes
 	if kind == "local_fit" {
-		responseLimit = 16 << 20
+		responseLimit = 32 << 20
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(responseLimit+1)))
 	if err != nil {
@@ -175,11 +175,14 @@ func validateResponse(out UpstreamResponse, kind string, limit int) error {
 			if r.Score == nil || r.ContentScore == nil || r.CollaborativeScore == nil {
 				return invalidResponse()
 			}
+			if strings.HasPrefix(out.RankingPolicy, "rrf_neighbors_") && (r.NeighborScore == nil || r.PopularityScore == nil) {
+				return invalidResponse()
+			}
 		} else if r.CollaborativeScore != nil {
 			return invalidResponse()
 		}
 		seen[r.BookID] = true
-		for _, score := range []*float64{r.Score, r.ContentScore, r.CollaborativeScore} {
+		for _, score := range []*float64{r.Score, r.ContentScore, r.CollaborativeScore, r.NeighborScore, r.PopularityScore} {
 			if score != nil && (math.IsNaN(*score) || math.IsInf(*score, 0)) {
 				return invalidResponse()
 			}

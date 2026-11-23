@@ -50,6 +50,8 @@ type RefreshRequest struct {
 func (*RefreshRequest) Validate() error { return nil }
 
 type UpstreamItem struct {
+	NeighborScore      *float64 `json:"neighbor_score"`
+	PopularityScore    *float64 `json:"popularity_score"`
 	BookID             string   `json:"book_id"`
 	Title              *string  `json:"title"`
 	Authors            []string `json:"authors"`
@@ -61,6 +63,7 @@ type UpstreamItem struct {
 	CollaborativeScore *float64 `json:"collaborative_score"`
 }
 type UpstreamResponse struct {
+	RankingPolicy      string         `json:"ranking_policy,omitempty"`
 	ModelSignature     string         `json:"model_signature,omitempty"`
 	RecommendationType string         `json:"recommendation_type"`
 	ModelVersion       string         `json:"model_version"`
@@ -68,6 +71,8 @@ type UpstreamResponse struct {
 	Recommendations    []UpstreamItem `json:"recommendations"`
 }
 type Item struct {
+	NeighborScore      *float64 `json:"neighbor_score"`
+	PopularityScore    *float64 `json:"popularity_score"`
 	GoodreadsBookID    string   `json:"goodreads_book_id"`
 	LocalBookID        *int64   `json:"local_book_id"`
 	InLocalCatalog     bool     `json:"in_local_catalog"`
@@ -85,6 +90,7 @@ type Item struct {
 	CollaborativeScore *float64 `json:"collaborative_score"`
 }
 type Response struct {
+	RankingPolicy      string        `json:"ranking_policy,omitempty"`
 	FoldIn             *FoldInStatus `json:"fold_in,omitempty"`
 	Status             string        `json:"status"`
 	Message            string        `json:"message,omitempty"`

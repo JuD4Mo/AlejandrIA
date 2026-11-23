@@ -250,9 +250,11 @@ func (s *Service) enrich(ctx context.Context, out UpstreamResponse) (Response, e
 	if err != nil {
 		return Response{}, err
 	}
-	result := Response{Status: "ok", Source: "fastapi_v2", RecommendationType: out.RecommendationType, ModelVersion: out.ModelVersion, Recommendations: []Item{}}
+	result := Response{Status: "ok", Source: "fastapi_v2", RecommendationType: out.RecommendationType, ModelVersion: out.ModelVersion, RankingPolicy: out.RankingPolicy, Recommendations: []Item{}}
 	for _, r := range out.Recommendations {
 		item := Item{GoodreadsBookID: r.BookID, Title: r.Title, Authors: r.Authors, Genres: r.Genres, Score: r.Score, Model: r.Model, ScoreScope: r.ScoreScope, ContentScore: r.ContentScore, CollaborativeScore: r.CollaborativeScore}
+		item.NeighborScore = r.NeighborScore
+		item.PopularityScore = r.PopularityScore
 		if i, ok := byGoodreads[r.BookID]; ok {
 			b := matches[i]
 			c := counts[b.ID]

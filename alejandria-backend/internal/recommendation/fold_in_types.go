@@ -15,6 +15,7 @@ type LocalVector struct {
 	Vector          []float64 `json:"vector"`
 	Bias            float64   `json:"bias"`
 	PositiveBookIDs []string  `json:"positive_book_ids"`
+	RatedBookIDs    []string  `json:"rated_book_ids,omitempty"`
 }
 type LocalModelInfo struct {
 	ModelSignature string  `json:"model_signature"`

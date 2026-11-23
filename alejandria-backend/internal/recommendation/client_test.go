@@ -145,3 +145,17 @@ func TestHybridClientRequiresBothRealScoreComponents(t *testing.T) {
 		})
 	}
 }
+
+func TestRankFusionPolicyRequiresItsAdditionalComponents(t *testing.T) {
+	score, content, collaborative, neighbor, popularity := 0.01, 0.3, 4.2, 0.1, 123.0
+	out := UpstreamResponse{RecommendationType: "hybrid", ModelVersion: "v2", RankingPolicy: "rrf_neighbors_v1_20261122", Count: 1,
+		Recommendations: []UpstreamItem{{BookID: "0001", Model: "hybrid", ScoreScope: "collaborative_catalog", Score: &score, ContentScore: &content, CollaborativeScore: &collaborative}}}
+	if validateResponse(out, "hybrid", 1) == nil {
+		t.Fatal("versioned fusion accepted missing signals")
+	}
+	out.Recommendations[0].NeighborScore = &neighbor
+	out.Recommendations[0].PopularityScore = &popularity
+	if err := validateResponse(out, "hybrid", 1); err != nil {
+		t.Fatal(err)
+	}
+}

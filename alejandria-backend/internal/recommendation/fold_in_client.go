@@ -74,10 +74,21 @@ func (c *Client) FitLocal(ctx context.Context, info LocalModelInfo, ratings []Lo
 			return out, invalidResponse()
 		}
 		positive := map[string]bool{}
+		rated := map[string]bool{}
 		for _, r := range ratings {
+			rated[r.BookID] = true
 			if r.Rating >= 4 {
 				positive[r.BookID] = true
 			}
+		}
+		if len(out.Profile.RatedBookIDs) != len(rated) {
+			return out, invalidResponse()
+		}
+		for _, id := range out.Profile.RatedBookIDs {
+			if !rated[id] {
+				return out, invalidResponse()
+			}
+			delete(rated, id)
 		}
 		if len(out.Profile.PositiveBookIDs) != out.PositiveCount {
 			return out, invalidResponse()
