@@ -42,13 +42,20 @@ def model_info(engine: RecommendationEngine) -> dict:
     if not np.isfinite([policy["regularization"], policy["content_weight"]]).all() or policy["regularization"] <= 0 or not 0 < policy["content_weight"] < 1 or policy["minimum_ratings"] < 1:
         raise ValueError("Política fold-in inválida.")
     digest = hashlib.sha256()
-    for path in [engine.collab_dir / "best_model.pt", engine.collab_dir / "book_mapping.parquet", engine.collab_dir / "config.json",
-                 engine.content_dir / "content_book_mapping.parquet", engine.content_dir / "tfidf_vectorizer.joblib", engine.content_dir / "book_tfidf.npz", policy_path, Path(__file__)]:
+    paths = [engine.collab_dir / "best_model.pt", engine.collab_dir / "book_mapping.parquet", engine.collab_dir / "config.json",
+             engine.content_dir / "content_book_mapping.parquet", engine.content_dir / "tfidf_vectorizer.joblib", engine.content_dir / "book_tfidf.npz", policy_path, Path(__file__)]
+    if engine.ranking is not None:
+        paths += engine.ranking.fingerprint_paths + [engine.train_path]
+    for path in paths:
         digest.update(path.name.encode())
         with path.open("rb") as stream:
             for block in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(block)
-    return {**policy, "model_signature": digest.hexdigest(), "model_version": engine.version, "factors": engine.model.item_embedding.embedding_dim}
+    info = {**policy, "model_signature": digest.hexdigest(), "model_version": engine.version, "factors": engine.model.item_embedding.embedding_dim,
+            "ranking_policy": engine.ranking_policy_version, "fusion_method": "legacy_minmax"}
+    if engine.ranking is not None:
+        info.update(legacy_content_weight=policy["content_weight"], content_weight=engine.ranking.weights["content"], fusion_method="weighted_rrf", ranking_weights=engine.ranking.weights)
+    return info
 
 
 def fit_profile(engine: RecommendationEngine, ratings: list[dict]) -> dict:
@@ -81,11 +88,11 @@ def fit_profile(engine: RecommendationEngine, ratings: list[dict]) -> dict:
     for id, value in zip(ids, values, strict=True):
         encoded = id.encode("utf-8")
         snapshot.update(str(len(encoded)).encode() + b":" + encoded + f":{int(value)}\n".encode())
-    profile = {"model_signature": info["model_signature"], "input_hash": snapshot.hexdigest(), "vector": vector.tolist(), "bias": bias, "positive_book_ids": positive_ids}
+    profile = {"model_signature": info["model_signature"], "input_hash": snapshot.hexdigest(), "vector": vector.tolist(), "bias": bias, "positive_book_ids": positive_ids, "rated_book_ids": ids}
     return {**result, "status": "ready", "reason": "", "profile": profile}
 
 
-def profile_scores(engine: RecommendationEngine, profile: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def profile_components(engine: RecommendationEngine, profile: dict) -> tuple[np.ndarray, np.ndarray]:
     """Scores de todo el universo colaborativo; las exposiciones no alteran la normalización."""
     if profile["model_signature"] != engine.fold_in_info["model_signature"]:
         raise ValueError("fold_in_model_mismatch")
@@ -100,12 +107,34 @@ def profile_scores(engine: RecommendationEngine, profile: dict) -> tuple[np.ndar
         raise ValueError("El perfil no tiene contenido positivo disponible.")
     content_profile = normalize(sp.csr_matrix(engine.matrix[rows].mean(axis=0)))
     content = (engine.matrix @ content_profile.T).toarray().ravel().astype(np.float32)[engine.book_idx_to_content_row]
-    hybrid = weighted_hybrid_score(minmax_values(content), minmax_values(collaborative), engine.fold_in_info["content_weight"])
+    return content, collaborative
+
+
+def profile_scores(engine: RecommendationEngine, profile: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    content, collaborative = profile_components(engine, profile)
+    if engine.ranking is None:
+        hybrid = weighted_hybrid_score(minmax_values(content), minmax_values(collaborative), engine.fold_in_info["content_weight"])
+    else:
+        positive, known = ranking_items(engine, profile)
+        hybrid, _ = engine.ranking.fuse(collaborative, content, positive, known)
     return hybrid, content, collaborative
+
+
+def ranking_items(engine: RecommendationEngine, profile: dict) -> tuple[np.ndarray, np.ndarray]:
+    mapping = engine.book_mapping.set_index("book_id").book_idx
+    known = np.unique(mapping.reindex(profile.get("rated_book_ids", [])).dropna().to_numpy(dtype=np.int64))
+    if len(known) < engine.fold_in_info["minimum_ratings"]:
+        raise ValueError("El perfil de ranking requiere su soporte completo versionado.")
+    positive = mapping.reindex(profile["positive_book_ids"]).dropna().to_numpy(dtype=np.int64)
+    return positive, known
 
 
 def recommend_profile(engine: RecommendationEngine, profile: dict, k: int, exclude_book_ids: list[str]):
     engine._validate_k(k)
+    if engine.ranking is not None:
+        content, collaborative = profile_components(engine, profile)
+        positive, known = ranking_items(engine, profile)
+        return engine.ranking.recommend(engine, collaborative, content, positive, known, k, exclude_book_ids)
     hybrid, content, collaborative = profile_scores(engine, profile)
     eligible = np.isfinite(hybrid) & (hybrid > 0)
     excluded = engine.book_mapping.set_index("book_id").book_idx.reindex(exclude_book_ids).dropna().to_numpy(dtype=np.int64)

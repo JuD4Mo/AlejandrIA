@@ -71,6 +71,8 @@ class HistoricalRatingsResponse(BaseModel):
 
 
 class RecommendationItem(BaseModel):
+    neighbor_score: float | None = None
+    popularity_score: float | None = None
     book_id: str
     title: str | None = None
     authors: list[str] = Field(default_factory=list)
@@ -95,6 +97,7 @@ class RecommendationItem(BaseModel):
 
 
 class RecommendationsResponse(BaseModel):
+    ranking_policy: str | None = None
     model_signature: str | None = None
     recommendation_type: str
     model_version: str

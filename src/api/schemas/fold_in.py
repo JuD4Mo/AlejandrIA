@@ -16,6 +16,7 @@ class LocalProfile(BaseModel):
     vector: list[FiniteFloat] = Field(min_length=1, max_length=1024)
     bias: FiniteFloat
     positive_book_ids: list[str] = Field(min_length=1, max_length=100_000)
+    rated_book_ids: list[str] = Field(default_factory=list, max_length=100_000)
 
 
 class FitRequest(BaseModel):

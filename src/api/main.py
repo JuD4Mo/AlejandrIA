@@ -32,7 +32,10 @@ def create_app(settings: Settings | None = None, engine_loader: EngineLoader = R
         app.state.initialization_error = None
         try:
             LOGGER.info("Cargando motor version=%s device=%s", settings.model_version, settings.device)
-            app.state.engine = engine_loader(root=settings.root, device=settings.device, version=settings.model_version)
+            options = {"root": settings.root, "device": settings.device, "version": settings.model_version}
+            if settings.ranking_policy != "legacy":
+                options["ranking_policy"] = settings.ranking_policy
+            app.state.engine = engine_loader(**options)
             app.state.ready = True
             LOGGER.info("Motor de recomendaciones listo")
         except Exception:

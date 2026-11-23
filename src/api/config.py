@@ -22,6 +22,7 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: tuple[str, ...] = ()
+    ranking_policy: str = "legacy"
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -33,4 +34,5 @@ class Settings:
             host=os.getenv("RECOMMENDER_HOST", "127.0.0.1"),
             port=int(os.getenv("RECOMMENDER_PORT", "8000")),
             cors_origins=origins,
+            ranking_policy=os.getenv("RECOMMENDER_RANKING_POLICY", "legacy"),
         )

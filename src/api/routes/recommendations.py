@@ -35,7 +35,7 @@ def nullable_float(value: object) -> float | None:
     return number if np.isfinite(number) else None
 
 
-def response_from_frame(frame: pd.DataFrame, recommendation_type: str, default_scope: str | None = None) -> RecommendationsResponse:
+def response_from_frame(frame: pd.DataFrame, recommendation_type: str, default_scope: str | None = None, ranking_policy: str | None = None) -> RecommendationsResponse:
     """Serializa valores pandas/NumPy y nunca expone NaN en JSON."""
     items = []
     for row in frame.to_dict(orient="records"):
@@ -51,11 +51,13 @@ def response_from_frame(frame: pd.DataFrame, recommendation_type: str, default_s
             availability=None if pd.isna(row.get("availability")) else str(row.get("availability")),
             content_score=nullable_float(row.get("content_score")),
             collaborative_score=nullable_float(row.get("collaborative_score")),
+            neighbor_score=nullable_float(row.get("neighbor_score")),
+            popularity_score=nullable_float(row.get("popularity_score")),
         ))
-    return RecommendationsResponse(recommendation_type=recommendation_type, model_version="v2", count=len(items), recommendations=items)
+    return RecommendationsResponse(recommendation_type=recommendation_type, model_version="v2", ranking_policy=ranking_policy, count=len(items), recommendations=items)
 
 
-def execute(operation: str, recommendation_type: str, call: Callable[[], pd.DataFrame], scope: str | None = None) -> RecommendationsResponse:
+def execute(operation: str, recommendation_type: str, call: Callable[[], pd.DataFrame], scope: str | None = None, ranking_policy: str | None = None) -> RecommendationsResponse:
     """Convierte errores del motor a HTTP y registra solo operación/duración."""
     started = time.perf_counter()
     try:
@@ -70,7 +72,7 @@ def execute(operation: str, recommendation_type: str, call: Callable[[], pd.Data
         LOGGER.exception("Error interno en operación=%s", operation)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error interno al generar recomendaciones.") from None
     LOGGER.info("Operación=%s duración_ms=%.1f resultados=%d", operation, (time.perf_counter() - started) * 1000, len(result))
-    return response_from_frame(result, recommendation_type, scope)
+    return response_from_frame(result, recommendation_type, scope, ranking_policy)
 
 
 @router.post("/preferences", response_model=RecommendationsResponse)
@@ -85,14 +87,14 @@ def similar(book_id: str, engine: Engine, limit: Limit = 10) -> RecommendationsR
 
 @router.get("/hybrid/{goodreads_user_id}", response_model=RecommendationsResponse)
 def hybrid(goodreads_user_id: str, engine: Engine, limit: Limit = 10) -> RecommendationsResponse:
-    return execute("hybrid", "hybrid", lambda: engine.recommend_hybrid(goodreads_user_id, limit), "collaborative_catalog")
+    return execute("hybrid", "hybrid", lambda: engine.recommend_hybrid(goodreads_user_id, limit), "collaborative_catalog", getattr(engine, "ranking_policy_version", None))
 
 
 @router.post("/hybrid", response_model=RecommendationsResponse)
 def historical_hybrid(payload: HistoricalHybridRequest, engine: Engine) -> RecommendationsResponse:
     return execute("historical_hybrid", "hybrid", lambda: engine.recommend_hybrid(
         payload.goodreads_user_id, payload.limit, exclude_book_ids=payload.exclude_book_ids,
-    ), "collaborative_catalog")
+    ), "collaborative_catalog", getattr(engine, "ranking_policy_version", None))
 
 
 @router.post("/history", response_model=HistoricalRatingsResponse)

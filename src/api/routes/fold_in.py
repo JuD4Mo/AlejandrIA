@@ -37,7 +37,7 @@ def local_hybrid(payload: LocalHybridRequest, engine=Depends(get_engine)):
         raise HTTPException(status_code=409, detail="fold_in_model_mismatch")
     try:
         frame = engine.recommend_local_profile(payload.profile.model_dump(), payload.limit, payload.exclude_book_ids)
-        response = response_from_frame(frame, "hybrid", "collaborative_catalog")
+        response = response_from_frame(frame, "hybrid", "collaborative_catalog", engine.ranking_policy_version)
         response.model_signature = payload.profile.model_signature
         return response
     except ValueError:

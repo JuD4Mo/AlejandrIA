@@ -16,12 +16,13 @@ from sklearn.preprocessing import normalize
 from .collaborative import MatrixFactorization
 from .recommendation import book_ids_for_indices, minmax_values, weighted_hybrid_score
 from .fold_in import fit_profile, model_info, recommend_profile
+from .ranking_policy import RankingPolicy
 
 
 class RecommendationEngine:
     """Carga artefactos existentes y recomienda sin reentrenar."""
 
-    def __init__(self, root: Path, device: str | None = None, version: str = "v1") -> None:
+    def __init__(self, root: Path, device: str | None = None, version: str = "v1", ranking_policy: str = "legacy") -> None:
         self.root = root
         if version not in {"v1", "v2"}:
             raise ValueError("version debe ser 'v1' o 'v2'.")
@@ -65,6 +66,10 @@ class RecommendationEngine:
         # Alineación por content_row, nunca por orden físico del Parquet.
         work_ids = self.metadata_by_book_id.work_id.reindex(self.content_book_ids).astype("string").str.strip().replace("", pd.NA)
         self.content_work_ids = work_ids.to_numpy(dtype=object, na_value=None)
+        if ranking_policy not in {"legacy", "rrf_neighbors_v1"}:
+            raise ValueError("Política de ranking desconocida.")
+        self.ranking = RankingPolicy(root / "artifacts/v3/ranking", self) if ranking_policy == "rrf_neighbors_v1" else None
+        self.ranking_policy_version = self.ranking.policy["id"] if self.ranking is not None else "legacy_minmax"
         self.fold_in_info = model_info(self)
 
     def local_model_info(self) -> dict:
@@ -228,6 +233,16 @@ class RecommendationEngine:
         """
         self._validate_k(k)
         user_idx = self._user_idx(user_id)
+        if self.ranking is not None:
+            item_vectors = self.model.item_embedding.weight.detach().cpu().numpy()
+            item_bias = self.model.item_bias.weight.detach().cpu().numpy().ravel()
+            user_vector = self.model.user_embedding.weight.detach().cpu().numpy()[user_idx]
+            user_bias = self.model.user_bias.weight.detach().cpu().numpy().ravel()[user_idx]
+            collaborative = item_vectors @ user_vector + item_bias + float(self.model.global_mean) + user_bias
+            profile = self._profile_for_user(user_idx)
+            content = np.zeros(len(self.book_mapping), dtype=np.float32) if profile is None else (self.matrix @ profile.T).toarray().ravel().astype(np.float32)[self.book_idx_to_content_row]
+            known, positive = self._user_history(user_idx)
+            return self.ranking.recommend(self, collaborative, content, positive, known, k, exclude_book_ids or [], user_idx)
         candidates = self._unknown_candidates(user_idx)
         collaborative = self._collaborative_scores(user_idx, candidates)
         profile = self._profile_for_user(user_idx)
